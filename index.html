@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Outlet Jus Trangkil - Beranda</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    colors: {
+                        jtRed: '#E31E24',
+                        jtRedDark: '#B81419',
+                        jtNavy: '#25287B',
+                        jtNavyDark: '#1A1C5A',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @keyframes pop-in {
+            0% { opacity: 0; transform: translateY(14px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+        .animate-pop-in { animation: pop-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both; }
+        .delay-1 { animation-delay: 0.1s; }
+        .delay-2 { animation-delay: 0.2s; }
+        .menu-card { transition: transform .2s ease, box-shadow .2s ease; -webkit-tap-highlight-color: transparent; }
+        .menu-card:hover { transform: translateY(-4px); box-shadow: 0 18px 30px -12px rgba(37,40,123,.35); }
+        .menu-card:active { transform: scale(.98); }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col selection:bg-jtRed selection:text-white">
+
+    <!-- Header -->
+    <header class="bg-white border-b-4 border-jtNavy shadow-sm">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 py-4 flex items-center gap-3.5">
+            <div class="w-12 h-12 sm:w-14 sm:h-14 flex-shrink-0">
+                <svg viewBox="0 0 200 200" class="w-full h-full" xmlns="http://www.w3.org/2000/svg" aria-label="Logo Jus Trangkil">
+                    <path d="M 12 132 A 92 92 0 0 1 182 46 A 84 84 0 0 0 12 132 Z" fill="#25287B"/>
+                    <path d="M 22 154 A 92 92 0 0 0 192 66 A 84 84 0 0 1 22 154 Z" fill="#25287B"/>
+                    <path d="M 68 56 L 194 56 L 176 77 L 143 77 L 143 160 L 116 171 L 116 77 L 94 77 L 94 103 C 94 130 75 141 48 141 L 12 141 L 29 120 L 50 120 C 63 120 68 114 68 101 Z" fill="#E31E24"/>
+                </svg>
+            </div>
+            <div>
+                <h1 class="font-display font-extrabold text-xl sm:text-2xl text-jtNavy leading-tight">Outlet Jus Trangkil</h1>
+                <p class="text-xs sm:text-sm text-slate-500 font-medium">Sistem Penilaian &amp; Pemantauan Pelanggan</p>
+            </div>
+        </div>
+    </header>
+
+    <!-- Konten -->
+    <main class="flex-1 flex items-center">
+        <div class="max-w-4xl mx-auto w-full px-4 sm:px-6 py-10">
+            <div class="text-center mb-8 animate-pop-in">
+                <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-slate-800">Selamat Datang</h2>
+                <p class="text-slate-500 mt-2">Silakan pilih aplikasi yang ingin dibuka.</p>
+            </div>
+
+            <div class="grid sm:grid-cols-2 gap-5">
+                <!-- Aplikasi Pelanggan -->
+                <a href="Customer_Servis_Outlet_Jus.html" class="menu-card animate-pop-in delay-1 block bg-white rounded-3xl border-2 border-slate-200 hover:border-jtRed p-6 sm:p-7 shadow-sm">
+                    <div class="w-14 h-14 rounded-2xl bg-jtRed/10 text-3xl flex items-center justify-center mb-4">⭐</div>
+                    <h3 class="font-display font-bold text-xl text-jtNavy">Penilaian Pelanggan</h3>
+                    <p class="text-sm text-slate-500 mt-1.5 leading-relaxed">Layar customer service outlet untuk pelanggan memberi penilaian pelayanan.</p>
+                    <span class="inline-flex items-center gap-1.5 mt-5 text-sm font-bold text-jtRed">Buka aplikasi <span aria-hidden="true">→</span></span>
+                </a>
+
+                <!-- Aplikasi Admin -->
+                <a href="Pemantau_Costomer_Jus.html" class="menu-card animate-pop-in delay-2 block bg-white rounded-3xl border-2 border-slate-200 hover:border-jtNavy p-6 sm:p-7 shadow-sm">
+                    <div class="w-14 h-14 rounded-2xl bg-jtNavy/10 text-3xl flex items-center justify-center mb-4">📊</div>
+                    <h3 class="font-display font-bold text-xl text-jtNavy">Admin Pemantau</h3>
+                    <p class="text-sm text-slate-500 mt-1.5 leading-relaxed">Dashboard admin untuk memantau hasil penilaian pelanggan dan mencetak laporan.</p>
+                    <span class="inline-flex items-center gap-1.5 mt-5 text-sm font-bold text-jtNavy">Buka aplikasi <span aria-hidden="true">→</span></span>
+                </a>
+            </div>
+        </div>
+    </main>
+
+    <footer class="text-center text-xs text-slate-400 py-5">
+        &copy; <span id="year"></span> Outlet Jus Trangkil
+    </footer>
+
+    <script>
+        document.getElementById('year').textContent = new Date().getFullYear();
+    </script>
+</body>
+</html>
