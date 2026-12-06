@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Server Pemantau - Outlet Jus Trangkil</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    colors: {
+                        jtRed: '#E31E24',
+                        jtRedDark: '#B81419',
+                        jtNavy: '#25287B',
+                        jtNavyDark: '#1A1C5A',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @keyframes pop-in {
+            0% { opacity: 0; transform: scale(0.95) translateY(8px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .animate-pop-in {
+            animation: pop-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes highlight-row {
+            0% { background-color: #FEF3C7; }
+            100% { background-color: transparent; }
+        }
+        .row-new-flash {
+            animation: highlight-row 2.5s ease-out;
+        }
+        /* Styling khusus saat mode cetak laporan A4/F4 */
+        @media print {
+            body { background: white !important; }
+            .no-print { display: none !important; }
+            .print-shadow-none { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+            #printable-container { max-width: 100% !important; padding: 0 !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-5 right-5 z-50 pointer-events-none flex flex-col items-end gap-2 max-w-sm w-full px-4"></div>
+
+    <!-- ========================================== -->
+    <!-- HEADER DASHBOARD ADMIN SERVER              -->
+    <!-- ========================================== -->
+    <header class="bg-white border-b-4 border-jtNavy shadow-sm sticky top-0 z-30 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            
+            <!-- Brand Identity JT -->
+            <div class="flex items-center gap-3.5">
+                <div class="w-12 h-12 sm:w-14 sm:h-14 flex-shrink-0">
+                    <svg viewBox="0 0 200 200" class="w-full h-full" xmlns="http://www.w3.org/2000/svg" aria-label="Logo Jus Trangkil">
+                        <path d="M 12 132 A 92 92 0 0 1 182 46 A 84 84 0 0 0 12 132 Z" fill="#25287B"/>
+                        <path d="M 22 154 A 92 92 0 0 0 192 66 A 84 84 0 0 1 22 154 Z" fill="#25287B"/>
+                        <path d="M 68 56 L 194 56 L 176 77 L 143 77 L 143 160 L 116 171 L 116 77 L 94 77 L 94 103 C 94 130 75 141 48 141 L 12 141 L 29 120 L 50 120 C 63 120 68 114 68 101 Z" fill="#E31E24"/>
+                        <polygon points="81,16 86.5,32 103.5,32 89.8,42 95,58 81,48.2 67,58 72.2,42 58.5,32 75.5,32" 
+                                 fill="#E31E24" stroke="#FFFFFF" stroke-width="3.5" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h1 class="font-display font-extrabold text-lg sm:text-xl text-jtNavy tracking-tight">
+                            SERVER PEMANTAU <span class="text-jtRed">JUS TRANGKIL</span>
+                        </h1>
+                        <!-- Status Live Server -->
+                        <span id="live-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">
+                            <span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
+                            Menghubungkan...
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-500">Dashboard Evaluasi Layanan & Rasa Real-time (Cabang 1 & Cabang 2)</p>
+                </div>
+            </div>
+
+            <!-- Kontrol Utama Admin -->
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- Toggle Notifikasi Suara -->
+                <button type="button" id="btn-sound-toggle" onclick="toggleSoundNotification()" 
+                    class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors"
+                    title="Aktifkan/Matikan bunyi ting saat ada penilaian baru masuk dari outlet">
+                    <span id="sound-icon">🔔</span>
+                    <span id="sound-label">Suara Notif: ON</span>
+                </button>
+
+                <!-- Tombol Simulasi Data Uji Coba -->
+                <button type="button" onclick="seedSampleData()" 
+                    class="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition-colors">
+                    + Data Uji Coba
+                </button>
+
+                <!-- Export Excel (.csv) -->
+                <button type="button" onclick="exportToCSV()" 
+                    class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-colors flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                    Export Excel (.csv)
+                </button>
+
+                <!-- Cetak Laporan -->
+                <button type="button" onclick="window.print()" 
+                    class="px-3.5 py-2 rounded-xl bg-jtNavy hover:bg-jtNavyDark text-white text-xs font-bold shadow-sm transition-colors flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                    Cetak Laporan
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ========================================== -->
+    <!-- KONTEN UTAMA DASHBOARD LAPTOP              -->
+    <!-- ========================================== -->
+    <main id="printable-container" class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+        <!-- Header Khusus Mode Cetak (Hanya tampil saat di-print) -->
+        <div class="hidden print:block border-b-2 border-jtNavy pb-4 mb-4">
+            <h1 class="font-display font-extrabold text-2xl text-jtNavy">LAPORAN EVALUASI LAYANAN & RASA — OUTLET JUS TRANGKIL</h1>
+            <p class="text-xs text-slate-600 mt-1" id="print-subtitle">Dicetak pada: -</p>
+        </div>
+
+        <!-- BAR FILTER DATA -->
+        <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4 no-print">
+            <!-- Filter Outlet -->
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider mr-1">Cabang:</span>
+                <button type="button" onclick="setFilterOutlet('ALL')" id="btn-outlet-ALL" class="outlet-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-jtNavy text-white shadow-sm">
+                    Semua Outlet
+                </button>
+                <button type="button" onclick="setFilterOutlet('Jus Trangkil 1')" id="btn-outlet-1" class="outlet-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200">
+                    Jus Trangkil 1
+                </button>
+                <button type="button" onclick="setFilterOutlet('Jus Trangkil 2')" id="btn-outlet-2" class="outlet-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200">
+                    Jus Trangkil 2
+                </button>
+            </div>
+
+            <!-- Filter Rentang Tanggal & Kategori -->
+            <div class="flex flex-wrap items-center gap-2.5">
+                <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1">
+                    <span class="text-[11px] font-bold text-slate-500">Dari:</span>
+                    <input type="date" id="filter-date-start" onchange="renderDashboard()" class="text-xs font-semibold bg-transparent outline-none text-slate-700">
+                </div>
+                <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1">
+                    <span class="text-[11px] font-bold text-slate-500">Sampai:</span>
+                    <input type="date" id="filter-date-end" onchange="renderDashboard()" class="text-xs font-semibold bg-transparent outline-none text-slate-700">
+                </div>
+                <select id="filter-category" onchange="renderDashboard()" class="text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 outline-none text-slate-700">
+                    <option value="ALL">Semua Kategori Penilaian</option>
+                    <option value="NEGATIVE">⚠️ Keluhan (Tidak Memuaskan / Tidak Enak)</option>
+                    <option value="POSITIVE">⭐ Sangat Puas (Memuaskan & Enak Sekali)</option>
+                </select>
+                <button type="button" onclick="resetAllFilters()" class="text-xs font-bold text-jtRed hover:underline px-1.5">
+                    Reset Filter
+                </button>
+            </div>
+        </section>
+
+        <!-- KARTU RINGKASAN STATISTIK UTAMA -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Total Responden -->
+            <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200 print-shadow-none">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Penilaian</span>
+                    <span class="w-8 h-8 rounded-xl bg-jtNavy/10 text-jtNavy flex items-center justify-center text-sm">👥</span>
+                </div>
+                <div class="flex items-end justify-between mt-3">
+                    <div id="stat-total" class="font-display font-extrabold text-3xl text-jtNavy">0</div>
+                    <span class="text-xs font-semibold text-slate-500">Responden</span>
+                </div>
+            </div>
+
+            <!-- Skor Pelayanan Memuaskan -->
+            <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200 print-shadow-none">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Pelayanan Memuaskan</span>
+                    <span class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-sm">😍</span>
+                </div>
+                <div class="flex items-end justify-between mt-3">
+                    <div id="stat-service-pct" class="font-display font-extrabold text-3xl text-emerald-600">0%</div>
+                    <span id="stat-service-detail" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">0 dari 0</span>
+                </div>
+            </div>
+
+            <!-- Skor Rasa Enak Sekali -->
+            <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200 print-shadow-none">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Rasa Enak Sekali</span>
+                    <span class="w-8 h-8 rounded-xl bg-rose-100 text-jtRed flex items-center justify-center text-sm">🤤</span>
+                </div>
+                <div class="flex items-end justify-between mt-3">
+                    <div id="stat-taste-pct" class="font-display font-extrabold text-3xl text-jtRed">0%</div>
+                    <span id="stat-taste-detail" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-jtRed">0 dari 0</span>
+                </div>
+            </div>
+
+            <!-- Perbandingan Cabang 1 vs Cabang 2 -->
+            <div class="bg-gradient-to-br from-jtNavy to-jtNavyDark text-white rounded-3xl p-5 shadow-sm print-shadow-none">
+                <div class="text-xs font-bold text-blue-200 uppercase tracking-wider mb-2.5">Perbandingan Cabang</div>
+                <div class="space-y-2 text-xs">
+                    <div class="flex items-center justify-between bg-white/10 rounded-xl px-3 py-1.5">
+                        <span class="font-semibold">Jus Trangkil 1</span>
+                        <span id="comp-jt1" class="font-display font-bold text-amber-300">0 suara (0% puas)</span>
+                    </div>
+                    <div class="flex items-center justify-between bg-white/10 rounded-xl px-3 py-1.5">
+                        <span class="font-semibold">Jus Trangkil 2</span>
+                        <span id="comp-jt2" class="font-display font-bold text-emerald-300">0 suara (0% puas)</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- GRAFIK DISTRIBUSI PELAYANAN & RASA -->
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Distribusi Pelayanan -->
+            <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-slate-200 print-shadow-none">
+                <h2 class="font-display font-bold text-base text-slate-800 mb-4 flex items-center justify-between">
+                    <span>📊 Distribusi Kualitas Pelayanan</span>
+                    <span class="text-xs font-normal text-slate-400">Persentase</span>
+                </h2>
+                <div id="chart-service" class="space-y-4">
+                    <!-- Dirender via JS -->
+                </div>
+            </div>
+
+            <!-- Distribusi Rasa -->
+            <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-slate-200 print-shadow-none">
+                <h2 class="font-display font-bold text-base text-slate-800 mb-4 flex items-center justify-between">
+                    <span>🥤 Distribusi Rasa & Kesegaran Jus</span>
+                    <span class="text-xs font-normal text-slate-400">Persentase</span>
+                </h2>
+                <div id="chart-taste" class="space-y-4">
+                    <!-- Dirender via JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- TABEL RIWAYAT REAL-TIME & SARAN CUSTOMER -->
+        <section class="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden print-shadow-none">
+            <div class="p-5 sm:p-6 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="font-display font-bold text-base sm:text-lg text-slate-800">Riwayat Penilaian & Saran Pelanggan (Real-time)</h2>
+                    <p class="text-xs text-slate-500">Setiap penilaian dari tablet/HP di outlet akan langsung muncul otomatis di tabel ini</p>
+                </div>
+
+                <!-- Tombol Hapus Data dengan Konfirmasi In-App -->
+                <div id="clear-data-wrapper" class="no-print">
+                    <button type="button" onclick="askClearDatabase()" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold transition-colors">
+                        🗑️ Bersihkan Semua Data
+                    </button>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                            <th class="py-3.5 px-4 w-12">No</th>
+                            <th class="py-3.5 px-4">Outlet</th>
+                            <th class="py-3.5 px-4">Hari, Tanggal & Jam</th>
+                            <th class="py-3.5 px-4">Pelayanan</th>
+                            <th class="py-3.5 px-4">Rasa</th>
+                            <th class="py-3.5 px-4">Saran Customer</th>
+                            <th class="py-3.5 px-4 w-16 text-center no-print">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-body" class="divide-y divide-slate-100 text-xs sm:text-sm">
+                        <tr>
+                            <td colspan="7" class="py-12 text-center text-slate-400">
+                                Memuat data dari server cloud...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ========================================== -->
+    <!-- FOOTER ADMIN                               -->
+    <!-- ========================================== -->
+    <footer class="bg-white border-t border-slate-200 py-4 px-6 mt-auto no-print">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+            <div><span class="font-bold text-jtNavy">Server Pemantau Outlet Jus Trangkil</span> • Terhubung Real-time</div>
+            <div id="clock-footer" class="font-semibold text-slate-600">Memuat waktu server...</div>
+        </div>
+    </footer>
+
+    <!-- ========================================== -->
+    <!-- SUPABASE REAL-TIME SYNC & DASHBOARD LOGIC  -->
+    <!-- ========================================== -->
+    <!-- PENGATURAN KONEKSI SUPABASE -->
+    <div id="setup-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-jtNavy/95 backdrop-blur-md p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-7 shadow-2xl max-h-[92vh] overflow-y-auto">
+            <h2 class="font-display font-extrabold text-xl text-jtNavy mb-1">Hubungkan ke Supabase</h2>
+            <p class="text-xs text-slate-500 mb-4">Ambil dari Supabase &rarr; <b>Project Settings &rarr; API</b>. Pakai kunci <b>anon public</b>, bukan service_role.</p>
+
+            <div class="space-y-2.5">
+                <div>
+                    <label class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Project URL</label>
+                    <input id="setup-url" type="url" placeholder="https://abcdefgh.supabase.co" autocomplete="off" spellcheck="false"
+                        class="w-full mt-1 rounded-xl border-2 border-slate-200 focus:border-jtNavy outline-none px-3 py-2.5 text-sm font-mono">
+                </div>
+                <div>
+                    <label class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Anon Public Key (API Key)</label>
+                    <textarea id="setup-key" rows="3" placeholder="eyJhbGciOi... (kunci anon / public)" autocomplete="off" spellcheck="false"
+                        class="w-full mt-1 rounded-xl border-2 border-slate-200 focus:border-jtNavy outline-none px-3 py-2.5 text-xs font-mono resize-none"></textarea>
+                </div>
+                <div id="setup-error" class="hidden text-xs font-semibold text-rose-600"></div>
+            </div>
+            <div class="flex gap-2 mt-4">
+                <button type="button" id="btn-setup-cancel" onclick="closeSetup()" class="hidden flex-1 py-3 rounded-xl bg-slate-200 text-slate-700 font-bold text-sm">Batal</button>
+                <button type="button" onclick="saveSetup()" class="flex-1 py-3 rounded-xl bg-jtNavy hover:bg-jtNavyDark text-white font-display font-bold text-sm transition-colors">Simpan &amp; Hubungkan</button>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-3">Data koneksi disimpan di browser perangkat ini saja. Isi juga di aplikasi Customer dengan nilai yang sama.</p>
+        </div>
+    </div>
+    <button type="button" id="btn-setup-open" onclick="openSetup()"
+        class="no-print fixed bottom-4 left-4 z-40 px-3 py-2 rounded-xl bg-white border border-slate-200 shadow text-xs font-bold text-slate-600 hover:text-jtNavy">⚙️ Koneksi</button>
+
+    <!-- LOGIN ADMIN (Supabase Auth) -->
+    <div id="login-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-jtNavy/95 backdrop-blur-md p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-7 shadow-2xl">
+            <h2 class="font-display font-extrabold text-xl text-jtNavy mb-1">Login Admin</h2>
+            <p class="text-xs text-slate-500 mb-5">Masuk untuk memantau penilaian pelanggan secara real-time.</p>
+            <input id="login-email" type="email" placeholder="Email admin" autocomplete="username"
+                class="w-full mb-3 rounded-xl border-2 border-slate-200 focus:border-jtNavy outline-none px-4 py-3 text-sm">
+            <input id="login-password" type="password" placeholder="Password" autocomplete="current-password"
+                onkeydown="if(event.key==='Enter') doLogin()"
+                class="w-full mb-3 rounded-xl border-2 border-slate-200 focus:border-jtNavy outline-none px-4 py-3 text-sm">
+            <div id="login-error" class="hidden text-xs font-semibold text-rose-600 mb-3"></div>
+            <button type="button" id="btn-login" onclick="doLogin()"
+                class="w-full py-3 rounded-xl bg-jtNavy hover:bg-jtNavyDark text-white font-display font-bold text-sm transition-colors">Masuk</button>
+        </div>
+    </div>
+    <button type="button" id="btn-logout" onclick="doLogout()"
+        class="no-print hidden fixed bottom-4 left-32 z-40 px-3 py-2 rounded-xl bg-white border border-slate-200 shadow text-xs font-bold text-slate-600 hover:text-jtRed">Keluar</button>
+
+    <script type="module">
+        import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
+
+        // Koneksi Supabase diisi lewat form di aplikasi (tersimpan di browser perangkat ini)
+        const TABLE = 'outlet_feedbacks';
+        let SUPABASE_URL = '';
+        let SUPABASE_ANON_KEY = '';
+        let sb = null;
+
+        function loadSavedConfig() {
+            try {
+                SUPABASE_URL = localStorage.getItem('jt_sb_url') || '';
+                SUPABASE_ANON_KEY = localStorage.getItem('jt_sb_key') || '';
+            } catch (e) { /* penyimpanan browser diblokir */ }
+        }
+        function normalizeUrl(u) {
+            return (u || '').trim().replace(/\/+$/, '').replace(/\/rest\/v1$/, '');
+        }
+        function makeClient() {
+            sb = null;
+            if (SUPABASE_URL && SUPABASE_ANON_KEY) {
+                try { sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY); } catch (e) { console.error(e); sb = null; }
+            }
+        }
+        // Baca & validasi isian form, simpan ke browser. Mengembalikan pesan error atau null jika sukses.
+        function applyConfigFromInputs(urlId, keyId) {
+            const url = normalizeUrl(document.getElementById(urlId).value);
+            const key = document.getElementById(keyId).value.trim();
+            if (!/^https:\/\/[^\s/]+$/i.test(url)) return 'Project URL harus berbentuk https://xxxx.supabase.co';
+            if (key.length < 20) return 'Anon public key terlalu pendek / belum diisi.';
+            if (key.startsWith('sb_secret_') || isServiceRoleKey(key)) {
+                return 'Itu kunci RAHASIA (service_role). Gunakan kunci "anon public" saja.';
+            }
+            SUPABASE_URL = url; SUPABASE_ANON_KEY = key;
+            try { localStorage.setItem('jt_sb_url', url); localStorage.setItem('jt_sb_key', key); } catch (e) {}
+            makeClient();
+            return null;
+        }
+        function isServiceRoleKey(k) {
+            try {
+                const p = (k.split('.')[1] || '').replace(/-/g, '+').replace(/_/g, '/');
+                return JSON.parse(atob(p)).role === 'service_role';
+            } catch (e) { return false; }
+        }
+        loadSavedConfig();
+        makeClient();
+
+
+        let channel = null;
+        let allFeedbacks = [];
+        let filterOutlet = 'ALL';
+        let soundEnabled = true;
+        let isInitialLoad = true;
+        let latestKnownId = null;
+
+        const HARI_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+        const BULAN_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+        // Ubah baris database (snake_case) ke format yang dipakai dashboard
+        function mapRow(r) {
+            return {
+                docId: r.id,
+                outlet: r.outlet,
+                dateDisplay: r.date_display,
+                isoDate: r.iso_date,
+                timestamp: Number(r.ts),
+                service: r.service,
+                taste: r.taste,
+                suggestion: r.suggestion
+            };
+        }
+
+        // Bunyi Notifikasi "Ting!" menggunakan Web Audio API (tanpa file eksternal)
+        function playNotificationChime() {
+            if (!soundEnabled) return;
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                const ctx = new AudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, ctx.currentTime); // Nada A5
+                osc.frequency.exponentialRampToValueAtTime(1318.5, ctx.currentTime + 0.12); // Nada E6
+                gain.gain.setValueAtTime(0.25, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.55);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.55);
+            } catch (e) {
+                // Abaikan jika browser memblokir autoplay audio sebelum interaksi
+            }
+        }
+
+        window.toggleSoundNotification = function() {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('sound-icon');
+            const label = document.getElementById('sound-label');
+            const btn = document.getElementById('btn-sound-toggle');
+            if (soundEnabled) {
+                icon.textContent = '🔔';
+                label.textContent = 'Suara Notif: ON';
+                btn.className = 'px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors';
+                playNotificationChime();
+            } else {
+                icon.textContent = '🔕';
+                label.textContent = 'Suara Notif: OFF';
+                btn.className = 'px-3 py-2 rounded-xl border border-slate-200 bg-slate-200/70 text-slate-500 text-xs font-bold flex items-center gap-1.5 transition-colors';
+            }
+        };
+
+        function setBadge(kind, text) {
+            const liveBadge = document.getElementById('live-badge');
+            const styles = {
+                ok: 'bg-emerald-100 text-emerald-800',
+                err: 'bg-rose-100 text-rose-700',
+                wait: 'bg-amber-100 text-amber-800'
+            };
+            liveBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold ' + styles[kind];
+            liveBadge.innerHTML = kind === 'ok'
+                ? '<span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span> ' + text
+                : text;
+        }
+
+        // Muat semua data dari Supabase
+        async function loadAll() {
+            const { data, error } = await sb.from(TABLE).select('*').order('ts', { ascending: false }).limit(5000);
+            if (error) { console.error(error); setBadge('err', '⚠️ Gagal memuat data'); return; }
+            allFeedbacks = data.map(mapRow);
+            latestKnownId = allFeedbacks.length ? allFeedbacks[0].docId : null;
+            isInitialLoad = false;
+            window.renderDashboard();
+        }
+
+        // Tangani perubahan real-time (INSERT / UPDATE / DELETE)
+        function handleChange(payload) {
+            if (payload.eventType === 'INSERT') {
+                const row = mapRow(payload.new);
+                if (allFeedbacks.some(f => f.docId === row.docId)) return;
+                allFeedbacks.push(row);
+                allFeedbacks.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+                if (!isInitialLoad) {
+                    playNotificationChime();
+                    showToast(`Penilaian Baru Masuk dari ${row.outlet}! (${row.service} • ${row.taste})`, 'new');
+                }
+                latestKnownId = allFeedbacks[0].docId;
+            } else if (payload.eventType === 'UPDATE') {
+                const row = mapRow(payload.new);
+                allFeedbacks = allFeedbacks.map(f => f.docId === row.docId ? row : f);
+            } else if (payload.eventType === 'DELETE') {
+                allFeedbacks = allFeedbacks.filter(f => f.docId !== payload.old.id);
+            }
+            window.renderDashboard();
+        }
+
+        function startMonitoring() {
+            hideLogin();
+            stopMonitoring();
+            setBadge('wait', '⏳ Menyambung...');
+            channel = sb.channel('outlet_feedbacks_live')
+                .on('postgres_changes', { event: '*', schema: 'public', table: TABLE }, handleChange)
+                .subscribe(async (status) => {
+                    if (status === 'SUBSCRIBED') {
+                        await loadAll(); // muat ulang tiap (re)connect agar tidak ada data terlewat
+                        setBadge('ok', 'LIVE SERVER AKTIF');
+                    } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+                        setBadge('err', '⚠️ Koneksi Terputus');
+                    }
+                });
+        }
+
+        function stopMonitoring() {
+            if (channel && sb) { sb.removeChannel(channel); channel = null; }
+        }
+
+        function showLogin() {
+            const m = document.getElementById('login-modal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+            document.getElementById('btn-logout').classList.add('hidden');
+        }
+        function hideLogin() {
+            const m = document.getElementById('login-modal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+            document.getElementById('btn-logout').classList.remove('hidden');
+        }
+
+        window.doLogin = async function() {
+            const email = document.getElementById('login-email').value.trim();
+            const password = document.getElementById('login-password').value;
+            const err = document.getElementById('login-error');
+            const btn = document.getElementById('btn-login');
+            err.classList.add('hidden');
+            if (!email || !password) { err.textContent = 'Email dan password wajib diisi.'; err.classList.remove('hidden'); return; }
+            btn.disabled = true; btn.textContent = 'Memeriksa...';
+            const { error } = await sb.auth.signInWithPassword({ email, password });
+            btn.disabled = false; btn.textContent = 'Masuk';
+            if (error) { err.textContent = 'Login gagal: ' + error.message; err.classList.remove('hidden'); return; }
+            document.getElementById('login-password').value = '';
+            startMonitoring();
+        };
+
+        window.doLogout = async function() {
+            await sb.auth.signOut();
+        };
+
+        let authBoundTo = null;
+
+        window.openSetup = function() {
+            document.getElementById('setup-url').value = SUPABASE_URL;
+            document.getElementById('setup-key').value = SUPABASE_ANON_KEY;
+            document.getElementById('setup-error').classList.add('hidden');
+            document.getElementById('btn-setup-cancel').classList.toggle('hidden', !sb);
+            const m = document.getElementById('setup-modal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+        };
+        window.closeSetup = function() {
+            const m = document.getElementById('setup-modal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+        };
+        window.saveSetup = async function() {
+            const err = document.getElementById('setup-error');
+            stopMonitoring();
+            const msg = applyConfigFromInputs('setup-url', 'setup-key');
+            if (msg) { err.textContent = msg; err.classList.remove('hidden'); return; }
+            err.classList.add('hidden');
+            closeSetup();
+            showToast('Koneksi tersimpan. Silakan login admin.', 'success');
+            await initServerMonitor();
+        };
+
+        async function initServerMonitor() {
+            if (!sb) { setBadge('err', '⚠️ Belum terhubung ke Supabase'); openSetup(); return; }
+            if (authBoundTo !== sb) {
+                authBoundTo = sb;
+                sb.auth.onAuthStateChange((event) => {
+                    if (event === 'SIGNED_OUT') {
+                        stopMonitoring();
+                        allFeedbacks = []; isInitialLoad = true;
+                        window.renderDashboard();
+                        setBadge('wait', 'Belum login');
+                        showLogin();
+                    }
+                });
+            }
+            const { data: { session } } = await sb.auth.getSession();
+            if (session) startMonitoring(); else { setBadge('wait', 'Belum login'); showLogin(); }
+        }
+
+        // Filter Outlet
+        window.setFilterOutlet = function(outlet) {
+            filterOutlet = outlet;
+            document.querySelectorAll('.outlet-filter-btn').forEach(btn => {
+                btn.className = 'outlet-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200';
+            });
+            const activeBtnId = outlet === 'ALL' ? 'btn-outlet-ALL' : (outlet === 'Jus Trangkil 1' ? 'btn-outlet-1' : 'btn-outlet-2');
+            document.getElementById(activeBtnId).className = 'outlet-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-jtNavy text-white shadow-sm';
+            window.renderDashboard();
+        };
+
+        window.resetAllFilters = function() {
+            document.getElementById('filter-date-start').value = '';
+            document.getElementById('filter-date-end').value = '';
+            document.getElementById('filter-category').value = 'ALL';
+            window.setFilterOutlet('ALL');
+        };
+
+        function getFilteredFeedbacks() {
+            const startDate = document.getElementById('filter-date-start').value;
+            const endDate = document.getElementById('filter-date-end').value;
+            const category = document.getElementById('filter-category').value;
+
+            return allFeedbacks.filter(item => {
+                const matchOutlet = filterOutlet === 'ALL' || item.outlet === filterOutlet;
+                const matchStart = !startDate || (item.isoDate && item.isoDate >= startDate);
+                const matchEnd = !endDate || (item.isoDate && item.isoDate <= endDate);
+                
+                let matchCat = true;
+                if (category === 'NEGATIVE') {
+                    matchCat = item.service === 'Tidak Memuaskan' || item.taste === 'Tidak Enak';
+                } else if (category === 'POSITIVE') {
+                    matchCat = item.service === 'Memuaskan' && item.taste === 'Enak Sekali';
+                }
+
+                return matchOutlet && matchStart && matchEnd && matchCat;
+            });
+        }
+
+        // Render Statistik, Grafik, dan Tabel
+        window.renderDashboard = function() {
+            const data = getFilteredFeedbacks();
+            const total = data.length;
+
+            // Hitung Pelayanan
+            const srvMemuaskan = data.filter(d => d.service === 'Memuaskan').length;
+            const srvCukup = data.filter(d => d.service === 'Cukup Memuaskan').length;
+            const srvTidak = data.filter(d => d.service === 'Tidak Memuaskan').length;
+
+            // Hitung Rasa
+            const tstEnakSekali = data.filter(d => d.taste === 'Enak Sekali').length;
+            const tstCukup = data.filter(d => d.taste === 'Cukup Enak').length;
+            const tstTidak = data.filter(d => d.taste === 'Tidak Enak').length;
+
+            const pctSrv = total > 0 ? Math.round((srvMemuaskan / total) * 100) : 0;
+            const pctTst = total > 0 ? Math.round((tstEnakSekali / total) * 100) : 0;
+
+            document.getElementById('stat-total').textContent = total;
+            document.getElementById('stat-service-pct').textContent = `${pctSrv}%`;
+            document.getElementById('stat-service-detail').textContent = `${srvMemuaskan} dari ${total}`;
+            document.getElementById('stat-taste-pct').textContent = `${pctTst}%`;
+            document.getElementById('stat-taste-detail').textContent = `${tstEnakSekali} dari ${total}`;
+
+            // Perbandingan Keseluruhan Cabang 1 vs Cabang 2
+            const jt1All = allFeedbacks.filter(d => d.outlet === 'Jus Trangkil 1');
+            const jt1Good = jt1All.filter(d => d.service === 'Memuaskan').length;
+            const jt1Pct = jt1All.length > 0 ? Math.round((jt1Good / jt1All.length) * 100) : 0;
+
+            const jt2All = allFeedbacks.filter(d => d.outlet === 'Jus Trangkil 2');
+            const jt2Good = jt2All.filter(d => d.service === 'Memuaskan').length;
+            const jt2Pct = jt2All.length > 0 ? Math.round((jt2Good / jt2All.length) * 100) : 0;
+
+            document.getElementById('comp-jt1').textContent = `${jt1All.length} suara (${jt1Pct}% puas)`;
+            document.getElementById('comp-jt2').textContent = `${jt2All.length} suara (${jt2Pct}% puas)`;
+
+            // Render Grafik Batang Pelayanan
+            document.getElementById('chart-service').innerHTML = [
+                { label: '😍 Memuaskan', count: srvMemuaskan, color: 'bg-emerald-500' },
+                { label: '🙂 Cukup Memuaskan', count: srvCukup, color: 'bg-amber-400' },
+                { label: '😞 Tidak Memuaskan', count: srvTidak, color: 'bg-rose-500' }
+            ].map(item => buildProgressBar(item.label, item.count, total, item.color)).join('');
+
+            // Render Grafik Batang Rasa
+            document.getElementById('chart-taste').innerHTML = [
+                { label: '🤤 Enak Sekali', count: tstEnakSekali, color: 'bg-emerald-500' },
+                { label: '😋 Cukup Enak', count: tstCukup, color: 'bg-amber-400' },
+                { label: '😖 Tidak Enak', count: tstTidak, color: 'bg-rose-500' }
+            ].map(item => buildProgressBar(item.label, item.count, total, item.color)).join('');
+
+            // Render Tabel
+            const tbody = document.getElementById('table-body');
+            if (data.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="py-12 text-center text-slate-400 text-sm">
+                            Belum ada data penilaian yang sesuai filter. Klik <strong>"+ Data Uji Coba"</strong> untuk simulasi atau tunggu input pelanggan dari aplikasi Customer.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = data.map((item, idx) => `
+                <tr class="hover:bg-slate-50/90 transition-colors ${idx === 0 ? 'row-new-flash' : ''}">
+                    <td class="py-3.5 px-4 font-semibold text-slate-500">${idx + 1}</td>
+                    <td class="py-3.5 px-4 whitespace-nowrap">
+                        <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold ${item.outlet === 'Jus Trangkil 1' ? 'bg-blue-50 text-jtNavy border border-blue-200/70' : 'bg-red-50 text-jtRed border border-red-200/70'}">
+                            ${escapeHTML(item.outlet || '-')}
+                        </span>
+                    </td>
+                    <td class="py-3.5 px-4 text-slate-600 whitespace-nowrap text-xs font-medium">${escapeHTML(item.dateDisplay || '-')}</td>
+                    <td class="py-3.5 px-4 whitespace-nowrap">${getBadgeHTML(item.service)}</td>
+                    <td class="py-3.5 px-4 whitespace-nowrap">${getBadgeHTML(item.taste)}</td>
+                    <td class="py-3.5 px-4 text-slate-700 max-w-md break-words">${escapeHTML(item.suggestion || '-')}</td>
+                    <td class="py-3.5 px-4 text-center no-print">
+                        <button type="button" onclick="deleteSingleEntry('${item.docId}')" class="text-slate-400 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition-colors" title="Hapus baris ini">
+                            🗑️
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        };
+
+        function buildProgressBar(label, count, total, barColor) {
+            const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+            return `
+                <div>
+                    <div class="flex justify-between text-xs font-bold mb-1.5">
+                        <span class="text-slate-700">${label}</span>
+                        <span class="text-slate-500">${count} suara (${pct}%)</span>
+                    </div>
+                    <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden p-0.5">
+                        <div class="${barColor} h-full rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function getBadgeHTML(val) {
+            if (val === 'Memuaskan' || val === 'Enak Sekali') {
+                return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">${escapeHTML(val)}</span>`;
+            } else if (val === 'Cukup Memuaskan' || val === 'Cukup Enak') {
+                return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-700">${escapeHTML(val)}</span>`;
+            } else {
+                return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700">${escapeHTML(val || '-')}</span>`;
+            }
+        }
+
+        function escapeHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // Hapus 1 baris data
+        window.deleteSingleEntry = async function(docId) {
+            if (!sb || !docId) return;
+            try {
+                const { error } = await sb.from(TABLE).delete().eq('id', docId);
+                if (error) throw error;
+                allFeedbacks = allFeedbacks.filter(f => f.docId !== docId);
+                window.renderDashboard();
+                showToast('Data penilaian berhasil dihapus.', 'info');
+            } catch (err) {
+                console.error(err);
+                showToast('Gagal menghapus data.', 'error');
+            }
+        };
+
+        // Konfirmasi Hapus Semua Data (Tanpa window.confirm)
+        window.askClearDatabase = function() {
+            const wrapper = document.getElementById('clear-data-wrapper');
+            wrapper.innerHTML = `
+                <div class="flex items-center gap-2 bg-rose-50 px-3 py-1.5 rounded-xl border border-rose-200">
+                    <span class="text-xs font-bold text-rose-700">Hapus semua ${allFeedbacks.length} data?</span>
+                    <button type="button" onclick="confirmClearDatabase()" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-xs font-bold hover:bg-rose-700">Ya, Hapus</button>
+                    <button type="button" onclick="cancelClearDatabase()" class="px-2.5 py-1 rounded-lg bg-white text-slate-600 text-xs font-bold border border-slate-200">Batal</button>
+                </div>
+            `;
+        };
+
+        window.cancelClearDatabase = function() {
+            const wrapper = document.getElementById('clear-data-wrapper');
+            wrapper.innerHTML = `
+                <button type="button" onclick="askClearDatabase()" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold transition-colors">
+                    🗑️ Bersihkan Semua Data
+                </button>
+            `;
+        };
+
+        window.confirmClearDatabase = async function() {
+            if (!sb) return;
+            window.cancelClearDatabase();
+            try {
+                const { error } = await sb.from(TABLE).delete().neq('outlet', '');
+                if (error) throw error;
+                allFeedbacks = [];
+                window.renderDashboard();
+                showToast('Seluruh data berhasil dibersihkan dari server.', 'info');
+            } catch (err) {
+                console.error(err);
+                showToast('Gagal membersihkan data.', 'error');
+            }
+        };
+
+        // Tambah Data Uji Coba ke Supabase
+        window.seedSampleData = async function() {
+            if (!sb) { showToast('Server belum terhubung.', 'error'); return; }
+            const now = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            const display = `${HARI_ID[now.getDay()]}, ${now.getDate()} ${BULAN_ID[now.getMonth()]} ${now.getFullYear()} • ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+            const isoDate = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+
+            const samples = [
+                { outlet: 'Jus Trangkil 1', date_display: display, iso_date: isoDate, ts: Date.now(),
+                  service: 'Memuaskan', taste: 'Enak Sekali',
+                  suggestion: 'Jus alpukat kocoknya kental dan segar banget, kasirnya ramah!' },
+                { outlet: 'Jus Trangkil 2', date_display: display, iso_date: isoDate, ts: Date.now() - 5000,
+                  service: 'Cukup Memuaskan', taste: 'Enak Sekali',
+                  suggestion: 'Rasa jus mangga mantap, pas jam ramai antrean agak lama sedikit.' }
+            ];
+
+            try {
+                const { error } = await sb.from(TABLE).insert(samples);
+                if (error) throw error;
+                showToast('2 data simulasi berhasil dikirim ke server!', 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Gagal menambahkan data uji coba.', 'error');
+            }
+        };
+
+        // Export ke Excel (.csv)
+        window.exportToCSV = function() {
+            const data = getFilteredFeedbacks();
+            if (data.length === 0) {
+                showToast('Tidak ada data untuk di-export!', 'error');
+                return;
+            }
+
+            const headers = ['No', 'Outlet', 'Hari Tanggal Jam', 'Pelayanan', 'Rasa', 'Saran Customer'];
+            const rows = data.map((item, idx) => [
+                idx + 1,
+                `"${item.outlet || ''}"`,
+                `"${item.dateDisplay || ''}"`,
+                `"${item.service || ''}"`,
+                `"${item.taste || ''}"`,
+                `"${(item.suggestion || '-').replace(/"/g, '""')}"`
+            ]);
+
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `Laporan_Jus_Trangkil_${new Date().toISOString().slice(0,10)}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('File Excel (.csv) berhasil diunduh!', 'success');
+        };
+
+        // Update Waktu Server di Footer & Header Print
+        function updateFooterClock() {
+            const now = new Date();
+            const str = `${HARI_ID[now.getDay()]}, ${now.getDate()} ${BULAN_ID[now.getMonth()]} ${now.getFullYear()} • ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')} WIB`;
+            document.getElementById('clock-footer').textContent = str;
+            document.getElementById('print-subtitle').textContent = `Dicetak pada: ${str} | Filter Cabang: ${filterOutlet === 'ALL' ? 'Semua Outlet' : filterOutlet}`;
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            let bgClass = 'bg-jtNavy text-white';
+            let icon = 'ℹ️';
+            if (type === 'error') { bgClass = 'bg-jtRed text-white'; icon = '⚠️'; }
+            if (type === 'success') { bgClass = 'bg-emerald-600 text-white'; icon = '✅'; }
+            if (type === 'new') { bgClass = 'bg-amber-500 text-slate-950 font-bold'; icon = '🔔'; }
+
+            toast.className = `${bgClass} px-4 py-3 rounded-2xl shadow-xl text-xs sm:text-sm font-semibold flex items-center gap-2.5 animate-pop-in pointer-events-auto`;
+            toast.innerHTML = `<span>${icon}</span><span>${message}</span>`;
+
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-10px)';
+                toast.style.transition = 'all 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            updateFooterClock();
+            setInterval(updateFooterClock, 1000);
+            initServerMonitor();
+        });
+    </script>
+</body>
+</html>
